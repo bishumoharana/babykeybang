@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+    <title>BabyKeyBang</title>
+    <style>
+      :root {
+        --ink: #172129;
+        --paper: #fffaf0;
+        --line: rgba(23, 33, 41, 0.14);
+        --shadow: 0 14px 36px rgba(23, 33, 41, 0.18);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #fdf7e3;
+        color: var(--ink);
+        font-family: ui-rounded, "SF Pro Rounded", "Avenir Next Rounded", system-ui, sans-serif;
+        letter-spacing: 0;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+        user-select: none;
+        overscroll-behavior: none;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      button {
+        border: 0;
+      }
+
+      .app {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto;
+        width: 100vw;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding:
+          max(10px, env(safe-area-inset-top))
+          max(10px, env(safe-area-inset-right))
+          max(10px, env(safe-area-inset-bottom))
+          max(10px, env(safe-area-inset-left));
+      }
+
+      .stage {
+        position: relative;
+        min-height: 0;
+        overflow: hidden;
+        border: 3px solid rgba(23, 33, 41, 0.08);
+        border-radius: 8px;
+        background:
+          linear-gradient(135deg, rgba(255, 216, 77, 0.3) 0 20%, transparent 20% 40%, rgba(32, 164, 184, 0.22) 40% 60%, transparent 60% 80%, rgba(247, 114, 184, 0.22) 80%),
+          var(--paper);
+        touch-action: none;
+      }
+
+      .stage::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          linear-gradient(rgba(23, 33, 41, 0.05) 2px, transparent 2px),
+          linear-gradient(90deg, rgba(23, 33, 41, 0.05) 2px, transparent 2px);
+        background-size: 42px 42px;
+        opacity: 0.42;
+      }
+
+      .panel {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 10px;
+        min-height: 286px;
+        max-height: 48dvh;
+        padding-top: 10px;
+      }
+
+      .toolbar {
+        display: grid;
+        grid-template-columns: minmax(148px, 1fr) auto;
+        gap: 10px;
+      }
+
+      .tabs,
+      .pages {
+        display: grid;
+        gap: 6px;
+        padding: 5px;
+        border: 2px solid var(--line);
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.74);
+      }
+
+      .tabs,
+      .pages {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .tab,
+      .page {
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--ink);
+        font-weight: 900;
+        touch-action: manipulation;
+      }
+
+      .tab[aria-selected="true"],
+      .page[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+        box-shadow: 0 4px 0 rgba(23, 33, 41, 0.18);
+      }
+
+      .keys {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-auto-rows: minmax(58px, 1fr);
+        gap: 10px;
+      }
+
+      .key {
+        display: grid;
+        place-items: center;
+        min-width: 0;
+        min-height: 58px;
+        border-radius: 8px;
+        background: var(--key-color);
+        color: var(--key-ink);
+        font-size: 2.2rem;
+        font-weight: 1000;
+        line-height: 1;
+        text-shadow: 0 2px 0 rgba(23, 33, 41, 0.16);
+        box-shadow: 0 6px 0 rgba(23, 33, 41, 0.15);
+        touch-action: manipulation;
+      }
+
+      .key:active {
+        transform: translateY(4px);
+        box-shadow: 0 2px 0 rgba(23, 33, 41, 0.15);
+      }
+
+      .key.action {
+        font-size: 1.12rem;
+        text-transform: uppercase;
+      }
+
+      .parent-corner {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 10;
+        width: 52px;
+        height: 52px;
+        background: transparent;
+        touch-action: none;
+      }
+
+      .reward {
+        position: absolute;
+        left: 0;
+        top: 0;
+        z-index: 2;
+        width: 1px;
+        height: 1px;
+        pointer-events: none;
+        transform: translate3d(var(--x), var(--y), 0);
+        animation: drift 2400ms ease-out forwards;
+      }
+
+      .symbol {
+        position: absolute;
+        left: 0;
+        top: 0;
+        display: grid;
+        place-items: center;
+        width: 112px;
+        height: 112px;
+        border: 5px solid rgba(255, 255, 255, 0.86);
+        border-radius: 8px;
+        background: var(--reward-color);
+        color: var(--reward-ink);
+        font-size: 4.4rem;
+        font-weight: 1000;
+        line-height: 1;
+        text-shadow: 0 4px 0 rgba(23, 33, 41, 0.18);
+        box-shadow: var(--shadow);
+        transform: translate(-50%, -50%) rotate(var(--tilt)) scale(0.3);
+        animation: pop 680ms cubic-bezier(0.18, 1.35, 0.28, 1) forwards;
+      }
+
+      .shape {
+        position: absolute;
+        width: 72px;
+        height: 72px;
+        background: var(--shape-color);
+        filter: drop-shadow(0 8px 12px rgba(23, 33, 41, 0.17));
+        transform: translate(calc(-50% + var(--shape-x)), calc(-50% + var(--shape-y))) rotate(var(--shape-tilt)) scale(0.4);
+        animation: shape-pop 820ms cubic-bezier(0.18, 1.35, 0.28, 1) forwards;
+      }
+
+      .main-shape {
+        width: 152px;
+        height: 152px;
+        filter: drop-shadow(0 16px 24px rgba(23, 33, 41, 0.22));
+      }
+
+      .circle { border-radius: 50%; }
+      .square { border-radius: 8px; }
+      .diamond { border-radius: 8px; transform: translate(calc(-50% + var(--shape-x)), calc(-50% + var(--shape-y))) rotate(calc(var(--shape-tilt) + 45deg)) scale(0.4); }
+      .triangle { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+      .hexagon { clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%); }
+      .star { clip-path: polygon(50% 0, 61% 34%, 98% 35%, 68% 56%, 79% 91%, 50% 70%, 21% 91%, 32% 56%, 2% 35%, 39% 34%); }
+
+      .settings {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: grid;
+        place-items: end center;
+        padding: 16px;
+        background: rgba(23, 33, 41, 0.42);
+      }
+
+      .settings[hidden] {
+        display: none;
+      }
+
+      .sheet {
+        width: min(100%, 440px);
+        padding: 18px;
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 24px 64px rgba(23, 33, 41, 0.24);
+      }
+
+      .sheet header,
+      .setting,
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .sheet h1 {
+        margin: 0;
+        font-size: 1.3rem;
+      }
+
+      .setting {
+        min-height: 56px;
+        border-top: 1px solid var(--line);
+        font-weight: 800;
+      }
+
+      .actions {
+        grid-template-columns: 1fr 1fr;
+        margin-top: 14px;
+      }
+
+      .small-button {
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: 8px;
+        background: var(--ink);
+        color: #fff;
+        font-weight: 850;
+      }
+
+      body.reduce-motion .reward,
+      body.reduce-motion .symbol,
+      body.reduce-motion .shape {
+        animation: none;
+      }
+
+      body.reduce-motion .symbol {
+        transform: translate(-50%, -50%) scale(1);
+      }
+
+      body.reduce-motion .shape {
+        transform: translate(calc(-50% + var(--shape-x)), calc(-50% + var(--shape-y))) scale(1);
+      }
+
+      @keyframes pop {
+        to { transform: translate(-50%, -50%) rotate(var(--tilt)) scale(1); }
+      }
+
+      @keyframes shape-pop {
+        to { transform: translate(calc(-50% + var(--shape-x)), calc(-50% + var(--shape-y))) rotate(var(--shape-tilt)) scale(1); }
+      }
+
+      @keyframes drift {
+        82% { opacity: 1; }
+        100% { opacity: 0; transform: translate3d(var(--x), calc(var(--y) - 24px), 0); }
+      }
+
+      @media (max-height: 700px) {
+        .panel { min-height: 258px; gap: 8px; }
+        .keys { grid-auto-rows: minmax(50px, 1fr); gap: 8px; }
+        .key { min-height: 50px; font-size: 2rem; }
+        .tab, .page { min-height: 40px; }
+      }
+
+      @media (min-width: 520px) {
+        .app {
+          max-width: 520px;
+          margin: 0 auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <button id="parentCorner" class="parent-corner" type="button" aria-label="Open grown-up controls"></button>
+      <section id="stage" class="stage" aria-label="Play stage"></section>
+
+      <section class="panel" aria-label="Play keys">
+        <div class="toolbar">
+          <div class="tabs" role="tablist" aria-label="Input mode">
+            <button id="lettersTab" class="tab" type="button" role="tab">ABC</button>
+            <button id="numbersTab" class="tab" type="button" role="tab">123</button>
+          </div>
+          <div id="pages" class="pages" aria-label="Letter pages">
+            <button class="page" type="button" data-page="0">A-M</button>
+            <button class="page" type="button" data-page="1">N-Z</button>
+          </div>
+        </div>
+        <div id="keys" class="keys" aria-label="Tap a key"></div>
+      </section>
+    </main>
+
+    <section id="settings" class="settings" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <header>
+          <h1 id="settingsTitle">Grown-up controls</h1>
+          <button id="closeSettings" class="small-button" type="button">Done</button>
+        </header>
+        <label class="setting">Speech <input id="speechToggle" type="checkbox"></label>
+        <label class="setting">Sound <input id="soundToggle" type="checkbox"></label>
+        <label class="setting">Reduced motion <input id="motionToggle" type="checkbox"></label>
+        <div class="actions">
+          <button id="clearStage" class="small-button" type="button">Clear</button>
+          <button id="resetSettings" class="small-button" type="button">Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <noscript>JavaScript is needed to play.</noscript>
+
+    <script>
+      const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+      const letterPages = [letters.slice(0, 13), letters.slice(13)];
+      const numbers = "1234567890".split("");
+      const colors = [
+        { name: "red", value: "#f45b69", ink: "#fff" },
+        { name: "orange", value: "#f5a524", ink: "#172129" },
+        { name: "yellow", value: "#ffd84d", ink: "#172129" },
+        { name: "green", value: "#43c77a", ink: "#172129" },
+        { name: "teal", value: "#20a4b8", ink: "#fff" },
+        { name: "blue", value: "#5787ff", ink: "#fff" },
+        { name: "pink", value: "#f772b8", ink: "#172129" },
+        { name: "purple", value: "#8d67d8", ink: "#fff" }
+      ];
+      const shapes = ["circle", "square", "triangle", "diamond", "hexagon", "star"];
+      const letterNames = {
+        A: "ay", B: "bee", C: "see", D: "dee", E: "ee", F: "eff", G: "gee",
+        H: "aitch", I: "eye", J: "jay", K: "kay", L: "ell", M: "em", N: "en",
+        O: "oh", P: "pea", Q: "cue", R: "are", S: "ess", T: "tee", U: "you",
+        V: "vee", W: "double you", X: "ex", Y: "why", Z: "zee"
+      };
+      const numberNames = {
+        "0": "zero", "1": "one", "2": "two", "3": "three", "4": "four",
+        "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine"
+      };
+
+      const els = {
+        stage: document.getElementById("stage"),
+        keys: document.getElementById("keys"),
+        lettersTab: document.getElementById("lettersTab"),
+        numbersTab: document.getElementById("numbersTab"),
+        pages: document.getElementById("pages"),
+        settings: document.getElementById("settings"),
+        parentCorner: document.getElementById("parentCorner"),
+        closeSettings: document.getElementById("closeSettings"),
+        speechToggle: document.getElementById("speechToggle"),
+        soundToggle: document.getElementById("soundToggle"),
+        motionToggle: document.getElementById("motionToggle"),
+        clearStage: document.getElementById("clearStage"),
+        resetSettings: document.getElementById("resetSettings")
+      };
+
+      const state = loadSettings();
+      const keyColors = makeKeyColors();
+      let audio;
+      let parentTimer;
+
+      render();
+      bindEvents();
+
+      function loadSettings() {
+        try {
+          return Object.assign({ mode: "letters", page: 0, speech: true, sound: true, reducedMotion: false }, JSON.parse(localStorage.getItem("baby-smash") || "{}"));
+        } catch (error) {
+          return { mode: "letters", page: 0, speech: true, sound: true, reducedMotion: false };
+        }
+      }
+
+      function saveSettings() {
+        localStorage.setItem("baby-smash", JSON.stringify(state));
+      }
+
+      function bindEvents() {
+        els.lettersTab.addEventListener("click", () => setMode("letters"));
+        els.numbersTab.addEventListener("click", () => setMode("numbers"));
+        els.pages.addEventListener("click", (event) => {
+          const button = event.target.closest("[data-page]");
+          if (button) setPage(Number(button.dataset.page));
+        });
+        els.keys.addEventListener("click", (event) => {
+          const key = event.target.closest("[data-kind]");
+          if (key) handleKey(key.dataset.kind, key.dataset.value);
+        });
+        els.stage.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          const value = state.mode === "numbers" ? pick(numbers) : pick(letterPages[state.page]);
+          showReward(state.mode === "numbers" ? "number" : "letter", value, getKeyColor(state.mode === "numbers" ? "number" : "letter", value), event);
+        });
+        document.addEventListener("keydown", handleKeyboard);
+        document.addEventListener("touchmove", (event) => {
+          if (!event.target.closest(".sheet")) event.preventDefault();
+        }, { passive: false });
+        els.parentCorner.addEventListener("pointerdown", () => {
+          parentTimer = setTimeout(openSettings, 850);
+        });
+        ["pointerup", "pointercancel", "pointerleave"].forEach((name) => {
+          els.parentCorner.addEventListener(name, () => clearTimeout(parentTimer));
+        });
+        els.closeSettings.addEventListener("click", closeSettings);
+        els.settings.addEventListener("click", (event) => {
+          if (event.target === els.settings) closeSettings();
+        });
+        els.speechToggle.addEventListener("change", () => updateSetting("speech", els.speechToggle.checked));
+        els.soundToggle.addEventListener("change", () => updateSetting("sound", els.soundToggle.checked));
+        els.motionToggle.addEventListener("change", () => updateSetting("reducedMotion", els.motionToggle.checked));
+        els.clearStage.addEventListener("click", clearStage);
+        els.resetSettings.addEventListener("click", resetSettings);
+      }
+
+      function render() {
+        const isLetters = state.mode !== "numbers";
+        document.body.classList.toggle("reduce-motion", state.reducedMotion);
+        els.lettersTab.setAttribute("aria-selected", String(isLetters));
+        els.numbersTab.setAttribute("aria-selected", String(!isLetters));
+        els.pages.hidden = !isLetters;
+        els.pages.querySelectorAll("[data-page]").forEach((button) => {
+          button.setAttribute("aria-pressed", String(Number(button.dataset.page) === state.page));
+        });
+
+        const keys = isLetters
+          ? letterPages[state.page].map((value) => ({ kind: "letter", value, label: value })).concat([
+              { kind: "page", value: state.page === 0 ? "1" : "0", label: state.page === 0 ? "N-Z" : "A-M" },
+              { kind: "mode", value: "numbers", label: "123" }
+            ])
+          : numbers.map((value) => ({ kind: "number", value, label: value })).concat([
+              { kind: "shape", value: "shape", label: "Shape" },
+              { kind: "mode", value: "letters", label: "ABC" }
+            ]);
+
+        els.keys.innerHTML = "";
+        keys.forEach((item) => {
+          const color = item.kind === "shape" ? pick(colors) : getKeyColor(item.kind, item.value);
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "key" + (item.kind === "letter" || item.kind === "number" ? "" : " action");
+          button.textContent = item.label;
+          button.dataset.kind = item.kind;
+          button.dataset.value = item.value;
+          button.style.setProperty("--key-color", color.value);
+          button.style.setProperty("--key-ink", color.ink);
+          els.keys.append(button);
+        });
+      }
+
+      function handleKey(kind, value) {
+        if (kind === "mode") return setMode(value);
+        if (kind === "page") return setPage(Number(value));
+        if (kind === "shape") return showShape();
+        showReward(kind, value, getKeyColor(kind, value));
+      }
+
+      function handleKeyboard(event) {
+        const key = event.key.toUpperCase();
+        if (letters.includes(key)) {
+          event.preventDefault();
+          showReward("letter", key, getKeyColor("letter", key));
+        } else if (/^[0-9]$/.test(event.key)) {
+          event.preventDefault();
+          showReward("number", event.key, getKeyColor("number", event.key));
+        } else if (event.key.toLowerCase() === "p") {
+          openSettings();
+        }
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        saveSettings();
+        render();
+      }
+
+      function setPage(page) {
+        state.page = page === 1 ? 1 : 0;
+        saveSettings();
+        render();
+      }
+
+      function showReward(kind, value, color, pointerEvent) {
+        const reward = document.createElement("div");
+        const symbol = document.createElement("div");
+        const accent = document.createElement("div");
+        const shape = pick(shapes);
+        const point = getPoint(pointerEvent);
+
+        reward.className = "reward";
+        reward.style.setProperty("--x", `${point.x}px`);
+        reward.style.setProperty("--y", `${point.y}px`);
+
+        symbol.className = "symbol";
+        symbol.textContent = value;
+        symbol.style.setProperty("--reward-color", color.value);
+        symbol.style.setProperty("--reward-ink", color.ink);
+        symbol.style.setProperty("--tilt", `${random(-12, 12)}deg`);
+
+        accent.className = `shape ${shape}`;
+        accent.style.setProperty("--shape-color", pick(colors).value);
+        accent.style.setProperty("--shape-x", `${random(-78, 78)}px`);
+        accent.style.setProperty("--shape-y", `${random(-78, 78)}px`);
+        accent.style.setProperty("--shape-tilt", `${random(-24, 24)}deg`);
+
+        reward.append(accent, symbol);
+        els.stage.append(reward);
+        speak(kind === "letter" ? `${color.name} ${letterNames[value]}` : `${color.name} ${numberNames[value]}`);
+        chime(value);
+        finishReward(reward);
+      }
+
+      function showShape() {
+        const color = pick(colors);
+        const shape = pick(shapes);
+        const reward = document.createElement("div");
+        const node = document.createElement("div");
+        const point = getPoint();
+
+        reward.className = "reward";
+        reward.style.setProperty("--x", `${point.x}px`);
+        reward.style.setProperty("--y", `${point.y}px`);
+        node.className = `shape main-shape ${shape}`;
+        node.style.setProperty("--shape-color", color.value);
+        node.style.setProperty("--shape-x", "0px");
+        node.style.setProperty("--shape-y", "0px");
+        node.style.setProperty("--shape-tilt", `${random(-18, 18)}deg`);
+        reward.append(node);
+        els.stage.append(reward);
+        speak(`${color.name} ${shape === "diamond" ? "rhombus" : shape}`);
+        chime(shape);
+        finishReward(reward);
+      }
+
+      function speak(text) {
+        if (!state.speech || !("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) return;
+        speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 0.78;
+        utterance.pitch = 1.18;
+        utterance.volume = state.sound ? 1 : 0.85;
+        speechSynthesis.speak(utterance);
+      }
+
+      function chime(seed) {
+        if (!state.sound || !("AudioContext" in window || "webkitAudioContext" in window)) return;
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        if (!audio) audio = new Ctor();
+        if (audio.state === "suspended") audio.resume();
+        const base = 340 + String(seed).charCodeAt(0) * 3;
+        tone(base, audio.currentTime, 0.11, 0.055);
+        tone(base * 1.45, audio.currentTime + 0.08, 0.16, 0.04);
+      }
+
+      function tone(frequency, start, duration, volume) {
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(frequency, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(volume, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+        osc.connect(gain);
+        gain.connect(audio.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.02);
+      }
+
+      function openSettings() {
+        clearTimeout(parentTimer);
+        els.speechToggle.checked = state.speech;
+        els.soundToggle.checked = state.sound;
+        els.motionToggle.checked = state.reducedMotion;
+        els.settings.hidden = false;
+      }
+
+      function closeSettings() {
+        els.settings.hidden = true;
+      }
+
+      function updateSetting(name, value) {
+        state[name] = value;
+        saveSettings();
+        render();
+      }
+
+      function resetSettings() {
+        Object.assign(state, { mode: "letters", page: 0, speech: true, sound: true, reducedMotion: false });
+        saveSettings();
+        clearStage();
+        render();
+        openSettings();
+      }
+
+      function clearStage() {
+        els.stage.querySelectorAll(".reward").forEach((node) => node.remove());
+      }
+
+      function finishReward(reward) {
+        const rewards = els.stage.querySelectorAll(".reward");
+        if (rewards.length > 24) rewards[0].remove();
+        setTimeout(() => {
+          reward.remove();
+        }, state.reducedMotion ? 1800 : 2800);
+      }
+
+      function makeKeyColors() {
+        const ids = letters.map((value) => `letter:${value}`).concat(numbers.map((value) => `number:${value}`));
+        const map = {};
+        const bag = [];
+        while (bag.length < ids.length) bag.push(...shuffle(colors.slice()));
+        ids.forEach((id, index) => { map[id] = bag[index]; });
+        return map;
+      }
+
+      function getKeyColor(kind, value) {
+        return keyColors[`${kind}:${value}`] || pick(colors);
+      }
+
+      function getPoint(event) {
+        const rect = els.stage.getBoundingClientRect();
+        const pad = 68;
+        if (event) {
+          return {
+            x: clamp(event.clientX - rect.left, pad, Math.max(pad, rect.width - pad)),
+            y: clamp(event.clientY - rect.top, pad, Math.max(pad, rect.height - pad))
+          };
+        }
+        return {
+          x: random(pad, Math.max(pad, rect.width - pad)),
+          y: random(pad, Math.max(pad, rect.height - pad))
+        };
+      }
+
+      function pick(items) {
+        return items[Math.floor(Math.random() * items.length)];
+      }
+
+      function shuffle(items) {
+        for (let index = items.length - 1; index > 0; index -= 1) {
+          const swap = Math.floor(Math.random() * (index + 1));
+          const current = items[index];
+          items[index] = items[swap];
+          items[swap] = current;
+        }
+        return items;
+      }
+
+      function random(min, max) {
+        return Math.random() * (max - min) + min;
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+    </script>
+  </body>
+</html>
